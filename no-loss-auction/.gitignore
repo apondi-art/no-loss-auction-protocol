@@ -1,0 +1,13 @@
+# Rust's output directory
+target
+
+# Local settings
+.soroban
+.stellar
+/target
+/coverage
+
+# Environment variables — never commit secrets or contract IDs
+.env
+.env.local
+.env.*.local
