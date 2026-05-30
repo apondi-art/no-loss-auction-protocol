@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>No-Loss Auction — Stellar Testnet</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ── Header ──────────────────────────────────────────────────────────── -->
+  <header>
+    <div class="header-inner">
+      <h1>No-Loss Auction</h1>
+      <p class="subtitle">Soroban · Stellar Testnet</p>
+    </div>
+    <div id="wallet-section">
+      <button id="btn-connect" class="btn btn-primary">Connect Freighter</button>
+      <div id="wallet-info" class="hidden">
+        <span class="dot-green">●</span>
+        <span id="wallet-address" class="address-short"></span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ── Auction State ─────────────────────────────────────────────────── -->
+    <section class="card" id="state-card">
+      <div class="card-header">
+        <h2>Auction State</h2>
+        <button id="btn-refresh" class="btn btn-ghost">↻ Refresh</button>
+      </div>
+      <div id="auction-state">
+        <p class="muted">Click Refresh to load auction state.</p>
+      </div>
+    </section>
+
+    <!-- ── Actions ───────────────────────────────────────────────────────── -->
+    <div class="actions-grid">
+
+      <!-- Create Auction -->
+      <section class="card">
+        <h2>Create Auction</h2>
+        <p class="hint">Only one auction can exist per contract instance. You must be the seller.</p>
+        <form id="form-create">
+          <label>
+            Token Address (SEP-41)
+            <input type="text" id="create-token" placeholder="C..." required />
+          </label>
+          <label>
+            Minimum Bid (stroops)
+            <input type="number" id="create-min-bid" placeholder="100" min="1" required />
+          </label>
+          <label>
+            Deadline (Unix timestamp)
+            <input type="number" id="create-deadline" placeholder="e.g. 1800000000" required />
+            <span class="hint" id="deadline-preview"></span>
+          </label>
+          <button type="submit" class="btn btn-primary" id="btn-create">Create Auction</button>
+        </form>
+      </section>
+
+      <!-- Place Bid -->
+      <section class="card">
+        <h2>Place Bid</h2>
+        <p class="hint">
+          Bid must exceed both the minimum bid and the current highest bid.
+          Your previous bid (if any) is <strong>automatically refunded</strong> when outbid.
+        </p>
+        <form id="form-bid">
+          <label>
+            Bid Amount (stroops)
+            <input type="number" id="bid-amount" placeholder="500" min="1" required />
+          </label>
+          <button type="submit" class="btn btn-primary" id="btn-bid">Place Bid</button>
+        </form>
+      </section>
+
+      <!-- Finalize -->
+      <section class="card">
+        <h2>Finalize Auction</h2>
+        <p class="hint">
+          Anyone can finalize after the deadline. The winning bid is sent to the seller.
+          If no bids were placed, the auction closes with no transfers.
+        </p>
+        <button class="btn btn-success" id="btn-finalize">Finalize Auction</button>
+      </section>
+
+      <!-- Cancel -->
+      <section class="card">
+        <h2>Cancel Auction</h2>
+        <p class="hint">
+          Only the seller can cancel, and only <strong>before any bids are placed</strong>.
+        </p>
+        <button class="btn btn-danger" id="btn-cancel">Cancel Auction</button>
+      </section>
+
+    </div>
+
+    <!-- ── Activity Log ──────────────────────────────────────────────────── -->
+    <section class="card" id="log-card">
+      <div class="card-header">
+        <h2>Activity Log</h2>
+        <button id="btn-clear-log" class="btn btn-ghost">Clear</button>
+      </div>
+      <div id="log-output"></div>
+    </section>
+
+  </main>
+
+  <!-- stellar-sdk browser bundle (loaded from CDN) -->
+  <script src="https://unpkg.com/@stellar/stellar-sdk@13/dist/stellar-sdk.min.js"></script>
+  <!-- config.js must load before app.js — it sets window.ENV from .env values -->
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

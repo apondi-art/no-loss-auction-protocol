@@ -1,0 +1,4 @@
+# Environment variables — never commit secrets or contract IDs
+.env
+.env.local
+.env.*.loca
