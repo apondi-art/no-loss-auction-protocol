@@ -32,7 +32,7 @@ CDR33SFHFTYW3STELA7PUF5YF4TW4RZZLMZKAE6ABQISQCF6MFKPK7OK
 ## Project Structure
 
 ```
-week5/
+no-loss-auction-protocol/
 ├── no-loss-auction/                    ← Soroban smart contract (Rust)
 │   ├── Cargo.toml                      ← workspace config
 │   ├── .gitignore
@@ -265,6 +265,161 @@ npx http-server . -p 3000
 ```
 
 Open `http://localhost:3000` in your browser. Make sure Freighter is installed and switched to **Testnet**.
+
+---
+
+## Testing
+
+The project has two levels of testing: **unit/integration tests** (Rust, no network) and **end-to-end tests** (live testnet via CLI or browser).
+
+---
+
+### Level 1 — Unit & Integration Tests (Rust)
+
+These run entirely in-memory using Soroban's test environment. No network, no wallet, no tokens needed.
+
+```bash
+cd no-loss-auction
+cargo test
+```
+
+All 18 tests cover every function and every error path:
+
+| Test | What it verifies |
+|---|---|
+| `test_create_auction_success` | Auction is created and state is correct |
+| `test_create_auction_already_exists_fails` | Cannot create a second auction |
+| `test_create_auction_deadline_in_past_fails` | Deadline must be in the future |
+| `test_get_auction_not_found` | Returns error when no auction exists |
+| `test_get_auction_returns_state` | State is readable after creation |
+| `test_place_first_bid_success` | First bid is accepted and recorded |
+| `test_place_bid_below_min_bid_fails` | Bids below minimum are rejected |
+| `test_place_bid_not_higher_than_current_fails` | Bids must strictly exceed current highest |
+| `test_outbid_refunds_previous_bidder` | **No-loss guarantee** — previous bidder is refunded |
+| `test_place_bid_after_deadline_fails` | Bids after deadline are rejected |
+| `test_place_bid_on_cancelled_auction_fails` | Cannot bid on a cancelled auction |
+| `test_finalize_auction_with_bids_success` | Winning bid is transferred to seller |
+| `test_finalize_auction_no_bids_success` | Finalizes cleanly when no bids placed |
+| `test_finalize_before_deadline_fails` | Cannot finalize before deadline |
+| `test_finalize_already_finalized_fails` | Cannot finalize twice |
+| `test_cancel_auction_no_bids_success` | Seller can cancel with no bids |
+| `test_cancel_auction_with_bids_fails` | Cannot cancel after bids placed |
+| `test_cancel_auction_unauthorized_fails` | Only seller can cancel |
+
+---
+
+### Level 2 — Live Testnet Testing (CLI)
+
+Test the deployed contract directly from the terminal — no browser required.
+
+#### Step 1 — Deploy a test token
+
+Use the native XLM wrapped as a SEP-41 token (Stellar Asset Contract):
+
+```bash
+stellar contract asset deploy --asset native --source sam --network testnet
+```
+
+Save the contract ID printed — this is your **TOKEN_ADDRESS**.
+
+#### Step 2 — Get a deadline 10 minutes from now
+
+```bash
+date -d "+10 minutes" +%s
+```
+
+Save the printed number — this is your **DEADLINE**.
+
+#### Step 3 — Create an auction
+
+```bash
+stellar contract invoke \
+  --id CDR33SFHFTYW3STELA7PUF5YF4TW4RZZLMZKAE6ABQISQCF6MFKPK7OK \
+  --source sam \
+  --network testnet \
+  -- create_auction \
+  --seller $(stellar keys address sam) \
+  --token TOKEN_ADDRESS \
+  --min_bid 100 \
+  --deadline DEADLINE
+```
+
+#### Step 4 — Read auction state
+
+```bash
+stellar contract invoke \
+  --id CDR33SFHFTYW3STELA7PUF5YF4TW4RZZLMZKAE6ABQISQCF6MFKPK7OK \
+  --source sam \
+  --network testnet \
+  -- get_auction
+```
+
+Expected: JSON object with `seller`, `token`, `min_bid`, `highest_bid: 0`, `highest_bidder: null`, `finalized: false`, `cancelled: false`.
+
+#### Step 5 — Place a bid
+
+```bash
+stellar contract invoke \
+  --id CDR33SFHFTYW3STELA7PUF5YF4TW4RZZLMZKAE6ABQISQCF6MFKPK7OK \
+  --source sam \
+  --network testnet \
+  -- place_bid \
+  --bidder $(stellar keys address sam) \
+  --amount 200
+```
+
+#### Step 6 — Finalize (after deadline)
+
+```bash
+stellar contract invoke \
+  --id CDR33SFHFTYW3STELA7PUF5YF4TW4RZZLMZKAE6ABQISQCF6MFKPK7OK \
+  --source sam \
+  --network testnet \
+  -- finalize_auction
+```
+
+---
+
+### Level 3 — Frontend End-to-End Testing (Browser)
+
+Tests the full stack: browser → Freighter wallet → Soroban RPC → contract.
+
+#### Prerequisites
+- [Freighter](https://www.freighter.app/) browser extension installed
+- Freighter switched to **Testnet**
+- At least two testnet accounts (Account A = seller/bidder, Account B = second bidder)
+- Both accounts funded via [Stellar Friendbot](https://friendbot.stellar.org)
+
+#### Start the frontend
+
+```bash
+cd frontend
+npx http-server . -p 3000
+```
+
+Open `http://localhost:3000`.
+
+#### Test flow
+
+| Step | Action | Expected result |
+|---|---|---|
+| 1 | Click **Connect Freighter** | Wallet address appears in header |
+| 2 | Click **Refresh** | "No auction exists yet" message |
+| 3 | Fill Create Auction form and submit | Freighter popup → approve → auction state appears after refresh |
+| 4 | Enter bid amount `200`, click **Place Bid** | Freighter popup → approve → highest bid updates to `200` |
+| 5 | Switch Freighter to Account B, bid `500` | Account A is auto-refunded; highest bid updates to `500` |
+| 6 | Switch back to Account A, check balance | Balance fully restored (no-loss guarantee confirmed) |
+| 7 | Wait for deadline, click **Finalize Auction** | Status changes to `Finalized`; seller receives `500` tokens |
+| 8 | Try **Place Bid** on finalized auction | Activity log shows `AlreadyFinalized` error |
+| 9 | Try **Cancel Auction** on finalized auction | Activity log shows `AlreadyFinalized` error |
+
+#### Verify on-chain
+
+Every transaction can be verified on Stellar Expert:
+
+```
+https://stellar.expert/explorer/testnet/contract/CDR33SFHFTYW3STELA7PUF5YF4TW4RZZLMZKAE6ABQISQCF6MFKPK7OK
+```
 
 ---
 
